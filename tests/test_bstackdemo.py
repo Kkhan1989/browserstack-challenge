@@ -188,10 +188,27 @@ def _filter_samsung(driver, timeout=35):
         By.XPATH, "//div[contains(@class,'shelf-item')]//p[contains(., 'Galaxy') or contains(., 'Samsung')]"
     )))
 
-def _all_visible_titles(driver):
-    return [e.text.strip() for e in driver.find_elements(
-        By.XPATH, "//div[contains(@class,'shelf-item')]//p[contains(@class,'shelf-item__title')]"
-    )]
+def _all_visible_titles(driver, attempts: int = 3, pause: float = 0.4):
+    """
+    Return product titles using a single JS DOM snapshot to avoid stale element refs.
+    Retries a couple of times in case the grid re-renders right after the filter.
+    """
+    script = """
+      try {
+        const nodes = document.querySelectorAll(
+          "div.shelf-item .shelf-item__title, \
+           div.shelf-item p.shelf-item__title"
+        );
+        return Array.from(nodes).map(n => (n.textContent || "").trim()).filter(Boolean);
+      } catch(e) { return []; }
+    """
+    for _ in range(attempts):
+        titles = driver.execute_script(script) or []
+        if titles:
+            return titles
+        import time; time.sleep(pause)
+    return []
+
 
 
 
