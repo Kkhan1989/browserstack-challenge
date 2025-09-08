@@ -67,7 +67,7 @@ echo Using: %PY_EXE%
           "BROWSERSTACK_ACCESS_KEY=${BS_PSW}",
           // demo site creds are public test values, safe to inline
           "BSTACK_DEMO_USERNAME=demouser",
-          "BSTACK_DEMO_PASSWORD=testingisfun99"
+          "BSTACK_DEMO_PASSWORD=testingisfun99",
           "PYTHONPATH=${WORKSPACE}"
         ]) {
           bat '.venv\\Scripts\\pytest -v -n 3 --junitxml=reports\\junit.xml --html=reports\\report.html --self-contained-html'
