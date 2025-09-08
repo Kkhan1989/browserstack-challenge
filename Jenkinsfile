@@ -1,20 +1,25 @@
 /*
-Jenkinsfile
------------
-CI pipeline for BrowserStack Tech Challenge.
-- Uses Windows agent
-- Creates Python venv
-- Installs requirements
-- Runs pytest in parallel across 3 targets
-- Publishes JUnit + archives HTML report
+  Jenkinsfile — BrowserStack Tech Challenge (Windows agent)
+
+  - Creates Python venv
+  - Installs deps
+  - Runs pytest in parallel across Win10 Chrome, macOS Firefox, Samsung S22
+  - Publishes JUnit + clickable HTML report
+  - Triggers on GitHub push (use webhook) or switch to pollSCM below
 */
 
 pipeline {
   agent any
 
+  // If you can't expose Jenkins to GitHub, comment githubPush() and use pollSCM below
+  triggers {
+    githubPush()
+    // pollSCM('H/5 * * * *')   // <- alternative: poll every ~5 min
+  }
+
   environment {
-    // BrowserStack Automate credentials from Jenkins (Kind: "Username with password")
-    BS = credentials('browserstack-creds') // exposes BS_USR / BS_PSW
+    // Inject BrowserStack creds (ID must match what you created)
+    BS = credentials('browserstack-creds')  // exposes BS_USR / BS_PSW
     PYTHONUNBUFFERED = '1'
   }
 
@@ -22,12 +27,14 @@ pipeline {
 
   stages {
     stage('Checkout') {
-      steps { checkout scm }
+      steps {
+        checkout scm
+      }
     }
 
     stage('Set up Python venv') {
       steps {
-        // Windows-style commands
+        // Windows commands
         bat 'python -m venv .venv'
         bat '.venv\\Scripts\\python -m pip install --upgrade pip'
       }
@@ -45,6 +52,7 @@ pipeline {
         withEnv([
           "BROWSERSTACK_USERNAME=${BS_USR}",
           "BROWSERSTACK_ACCESS_KEY=${BS_PSW}",
+          // demo site creds are public test values, safe to inline
           "BSTACK_DEMO_USERNAME=demouser",
           "BSTACK_DEMO_PASSWORD=testingisfun99"
         ]) {
@@ -56,7 +64,18 @@ pipeline {
 
   post {
     always {
+      // test results visible in Jenkins "Test Result"
       junit 'reports\\junit.xml'
+      // clickable HTML report link in the build sidebar
+      publishHTML(target: [
+        reportDir: 'reports',
+        reportFiles: 'report.html',
+        reportName: 'Pytest HTML Report',
+        keepAll: true,
+        alwaysLinkToLastBuild: true,
+        allowMissing: true
+      ])
+      // keep artifacts
       archiveArtifacts artifacts: 'reports\\**/*, screenshots\\**/*', fingerprint: true, onlyIfSuccessful: false
     }
   }
