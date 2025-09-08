@@ -18,7 +18,7 @@ pipeline {
   }
 
   environment {
-    // Inject BrowserStack creds (ID must match what you created)
+    // Inject BrowserStack creds (ID must match what you created in Jenkins)
     BS = credentials('browserstack-creds')  // exposes BS_USR / BS_PSW
     PYTHONUNBUFFERED = '1'
   }
@@ -34,8 +34,21 @@ pipeline {
 
     stage('Set up Python venv') {
       steps {
-        // Windows commands
-        bat 'python -m venv .venv'
+        bat '''@echo off
+setlocal EnableExtensions
+set "PY_EXE="
+where python >nul 2>&1 && set "PY_EXE=python"
+if not defined PY_EXE (
+  where py >nul 2>&1 && set "PY_EXE=py -3"
+)
+if not defined PY_EXE (
+  echo [ERROR] Python not found on PATH for the Jenkins service user. >&2
+  exit /b 1
+)
+echo Using: %PY_EXE%
+%PY_EXE% -V
+%PY_EXE% -m venv .venv
+'''
         bat '.venv\\Scripts\\python -m pip install --upgrade pip'
       }
     }
@@ -66,6 +79,7 @@ pipeline {
     always {
       // test results visible in Jenkins "Test Result"
       junit 'reports\\junit.xml'
+
       // clickable HTML report link in the build sidebar
       publishHTML(target: [
         reportDir: 'reports',
@@ -75,6 +89,7 @@ pipeline {
         alwaysLinkToLastBuild: true,
         allowMissing: true
       ])
+
       // keep artifacts
       archiveArtifacts artifacts: 'reports\\**/*, screenshots\\**/*', fingerprint: true, onlyIfSuccessful: false
     }
